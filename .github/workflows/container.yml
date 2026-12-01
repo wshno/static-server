@@ -32,7 +32,7 @@ jobs:
       actions: write
       security-events: write
       pull-requests: write
-    uses: hwinther/reusable-workflows/.github/workflows/docker-container.yml@d2e6be05dd1572b45d5ab663c1216569f09fec59 # v2.21.0
+    uses: hwinther/reusable-workflows/.github/workflows/docker-container.yml@9c35353ba10990931ef9a24642ff1d0ecf0b82f8 # v2.42.0
     with:
       container_registry: ghcr.io
       container_image_name_postfix: server

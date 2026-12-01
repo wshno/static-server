@@ -32,6 +32,6 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: hwinther/reusable-workflows/.github/workflows/pages.yml@d323062b90d0cb8e76889bc1762db348d90d5d08 # v2.41.3
+    uses: hwinther/reusable-workflows/.github/workflows/pages.yml@9c35353ba10990931ef9a24642ff1d0ecf0b82f8 # v2.42.0
     with:
       layers: badges:${{ github.event.workflow_run.id || inputs.run_id }}
