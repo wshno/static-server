@@ -46,7 +46,7 @@ jobs:
       contents: read
       packages: write
       pull-requests: read # the reusable job looks up open PRs for pr-<N> tags; without it the run never starts
-    uses: hwinther/reusable-workflows/.github/workflows/prune-ghcr.yml@cbbc76a3f65c54c8855aa785c6aba0841d3ae23b # v2.49.0
+    uses: hwinther/reusable-workflows/.github/workflows/prune-ghcr.yml@1babde04fabf2db3c2976532d8d1ea47023298d5 # v2.50.0
     with:
       # Scheduled runs prune for real; manual runs use the input. The old expression handed the
       # required boolean input a null on a schedule, so no scheduled run ever started.
