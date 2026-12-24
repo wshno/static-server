@@ -1,4 +1,15 @@
-package main
+// Package staticserver serves directories of static files over HTTP. It is what the static-server
+// command runs, for programs that want the same file serving next to handlers of their own:
+//
+//	cfg := staticserver.DefaultConfig()
+//	cfg.Root = "/public"
+//	files, err := staticserver.New(cfg)
+//	if err != nil {
+//		return err
+//	}
+//	defer files.Close()
+//	mux.Handle("/", files)
+package staticserver
 
 import (
 	"bytes"
@@ -7,13 +18,15 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
 
-// Config is the server's JSON configuration. Every field is optional; see defaultConfig.
+// Config is the server's JSON configuration. Every field is optional; see DefaultConfig.
 type Config struct {
-	// Listen is the TCP address to listen on. WEB_ADDR overrides it.
+	// Listen is the TCP address to listen on. WEB_ADDR overrides it. New ignores it: listening is up
+	// to the caller.
 	Listen string `json:"listen"`
 	// Root is the directory served at /. WEB_ROOT overrides it.
 	Root string `json:"root"`
@@ -31,11 +44,13 @@ type Config struct {
 	Rules []Rule `json:"rules"`
 }
 
+// Mount serves Dir under the URL prefix Prefix, which starts and ends with a slash.
 type Mount struct {
 	Prefix string `json:"prefix"`
 	Dir    string `json:"dir"`
 }
 
+// Rule is a set of per-path settings.
 type Rule struct {
 	// Match is a regular expression (Go RE2 syntax) on the URL path, e.g. "^/assets/".
 	Match string `json:"match"`
@@ -51,7 +66,8 @@ type Rule struct {
 	re *regexp.Regexp
 }
 
-func defaultConfig() Config {
+// DefaultConfig is what the command uses without a configuration file.
+func DefaultConfig() Config {
 	return Config{
 		Listen:       ":8080",
 		Root:         "/public",
@@ -63,14 +79,14 @@ func defaultConfig() Config {
 	}
 }
 
-// defaultConfigPath is read when it exists and neither -config nor STATIC_SERVER_CONFIG names a
+// DefaultConfigPath is read when it exists and neither -config nor STATIC_SERVER_CONFIG names a
 // file, so an image built FROM static-server only has to COPY its config here.
-const defaultConfigPath = "/etc/static-server/config.json"
+const DefaultConfigPath = "/etc/static-server/config.json"
 
-// loadConfig reads the config file named by path (a missing file is an error unless path is the
-// default), applies the WEB_ROOT and WEB_ADDR overrides, and validates the result.
-func loadConfig(path string, explicit bool) (Config, error) {
-	cfg := defaultConfig()
+// LoadConfig reads the config file named by path (a missing file is an error only when explicit is
+// set), applies the WEB_ROOT and WEB_ADDR overrides, and validates the result.
+func LoadConfig(path string, explicit bool) (Config, error) {
+	cfg := DefaultConfig()
 	data, err := os.ReadFile(path)
 	switch {
 	case err == nil:
@@ -82,7 +98,7 @@ func loadConfig(path string, explicit bool) (Config, error) {
 			return cfg, fmt.Errorf("%s: %w", path, err)
 		}
 		if cfg.Headers == nil {
-			cfg.Headers = defaultConfig().Headers
+			cfg.Headers = DefaultConfig().Headers
 		}
 	case explicit || !errors.Is(err, os.ErrNotExist):
 		return cfg, err
@@ -96,7 +112,10 @@ func loadConfig(path string, explicit bool) (Config, error) {
 	return cfg, cfg.validate()
 }
 
+// validate checks the configuration, sorts the mounts and compiles the rules. It works on copies of the
+// slices, so a Config that the caller also uses elsewhere is left alone.
 func (c *Config) validate() error {
+	c.Mounts, c.Rules = slices.Clone(c.Mounts), slices.Clone(c.Rules)
 	if c.Root == "" {
 		return errors.New("root is empty")
 	}

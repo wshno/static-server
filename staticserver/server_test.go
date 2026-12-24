@@ -1,4 +1,4 @@
-package main
+package staticserver
 
 import (
 	"compress/gzip"
@@ -25,7 +25,7 @@ func writeFiles(t *testing.T, dir string, files map[string]string) {
 }
 
 // fixture builds a site root, a mounted data directory, and a server over them.
-func fixture(t *testing.T, mutate func(*Config)) (*server, string, string) {
+func fixture(t *testing.T, mutate func(*Config)) (*Server, string, string) {
 	t.Helper()
 	root, data := t.TempDir(), t.TempDir()
 	writeFiles(t, root, map[string]string{
@@ -43,16 +43,13 @@ func fixture(t *testing.T, mutate func(*Config)) (*server, string, string) {
 		"globe_0001.json":     gz(t, `{"globe":1}`),
 		"traces/trace_1.json": `{}`,
 	})
-	cfg := defaultConfig()
+	cfg := DefaultConfig()
 	cfg.Root = root
 	cfg.Mounts = []Mount{{Prefix: "/data/", Dir: data}}
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	if err := cfg.validate(); err != nil {
-		t.Fatal(err)
-	}
-	s, err := newServer(cfg)
+	s, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

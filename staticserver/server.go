@@ -1,4 +1,4 @@
-package main
+package staticserver
 
 import (
 	"compress/gzip"
@@ -16,21 +16,25 @@ type mountFS struct {
 	fsys   fs.FS
 }
 
-type server struct {
+// Server is the http.Handler that serves the files. It is safe for concurrent use.
+type Server struct {
 	cfg    Config
 	root   fs.FS
 	mounts []mountFS
 	roots  []*os.Root
 }
 
-// newServer opens Root and every mount with os.OpenRoot, so neither ".." nor a symlink can reach a
+// New checks cfg and opens Root and every mount with os.OpenRoot, so neither ".." nor a symlink can reach a
 // file outside them.
-func newServer(cfg Config) (*server, error) {
+func New(cfg Config) (*Server, error) {
+	if err := cfg.validate(); err != nil {
+		return nil, err
+	}
 	root, err := os.OpenRoot(cfg.Root)
 	if err != nil {
 		return nil, err
 	}
-	s := &server{cfg: cfg, root: root.FS(), roots: []*os.Root{root}}
+	s := &Server{cfg: cfg, root: root.FS(), roots: []*os.Root{root}}
 	for _, m := range cfg.Mounts {
 		r, err := os.OpenRoot(m.Dir)
 		if err != nil {
@@ -44,13 +48,14 @@ func newServer(cfg Config) (*server, error) {
 }
 
 // Close releases the directory handles.
-func (s *server) Close() {
+func (s *Server) Close() {
 	for _, r := range s.roots {
 		r.Close()
 	}
 }
 
-func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+// ServeHTTP implements http.Handler.
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	for k, v := range s.cfg.Headers {
 		h.Set(k, v)
@@ -127,7 +132,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // lookup maps a cleaned URL path to the filesystem that serves it and the fs.FS name within it.
-func (s *server) lookup(upath string) (fsys fs.FS, name string, mounted bool) {
+func (s *Server) lookup(upath string) (fsys fs.FS, name string, mounted bool) {
 	for _, m := range s.mounts {
 		base := strings.TrimSuffix(m.prefix, "/")
 		if upath == base || strings.HasPrefix(upath, m.prefix) {
@@ -154,7 +159,7 @@ func hidden(upath string) bool {
 	return false
 }
 
-func (s *server) notFound(w http.ResponseWriter, r *http.Request, mounted bool) {
+func (s *Server) notFound(w http.ResponseWriter, r *http.Request, mounted bool) {
 	w.Header().Set("Cache-Control", "no-cache")
 	if s.cfg.SPAFallback && !mounted {
 		if st, err := fs.Stat(s.root, "index.html"); err == nil && !st.IsDir() {
@@ -165,7 +170,7 @@ func (s *server) notFound(w http.ResponseWriter, r *http.Request, mounted bool) 
 	http.Error(w, "404 page not found", http.StatusNotFound)
 }
 
-func (s *server) serveFile(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string, st fs.FileInfo) {
+func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string, st fs.FileInfo) {
 	f, err := fsys.Open(name)
 	if err != nil {
 		http.Error(w, "404 page not found", http.StatusNotFound)

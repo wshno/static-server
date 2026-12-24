@@ -1,4 +1,4 @@
-package main
+package staticserver
 
 import (
 	"os"
@@ -24,7 +24,7 @@ func TestLoadConfig(t *testing.T) {
 		"mounts": [{"prefix": "/data/", "dir": "/run/a"}, {"prefix": "/data/globe/", "dir": "/run/b"}],
 		"rules": [{"match": "^/assets/", "cacheControl": "immutable"}]
 	}`)
-	cfg, err := loadConfig(p, true)
+	cfg, err := LoadConfig(p, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestLoadConfig(t *testing.T) {
 func TestLoadConfigEnvOverrides(t *testing.T) {
 	t.Setenv("WEB_ROOT", "/override")
 	t.Setenv("WEB_ADDR", ":9000")
-	cfg, err := loadConfig(writeConfig(t, `{"root": "/srv"}`), true)
+	cfg, err := LoadConfig(writeConfig(t, `{"root": "/srv"}`), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,10 +54,10 @@ func TestLoadConfigEnvOverrides(t *testing.T) {
 
 func TestLoadConfigMissingFile(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "nope.json")
-	if _, err := loadConfig(missing, false); err != nil {
+	if _, err := LoadConfig(missing, false); err != nil {
 		t.Errorf("a missing default config should fall back to defaults: %v", err)
 	}
-	if _, err := loadConfig(missing, true); err == nil {
+	if _, err := LoadConfig(missing, true); err == nil {
 		t.Error("a missing explicit config should be an error")
 	}
 }
@@ -73,7 +73,7 @@ func TestLoadConfigErrors(t *testing.T) {
 		`{"rules": [{"match": ".", "contentEncoding": "gzip", "compress": true}]}`: "mutually exclusive",
 		`{"root": ""}`: "root is empty",
 	} {
-		_, err := loadConfig(writeConfig(t, body), true)
+		_, err := LoadConfig(writeConfig(t, body), true)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: error %v, want %q", body, err, want)
 		}
