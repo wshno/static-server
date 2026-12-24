@@ -1,4 +1,4 @@
-package main
+package staticserver
 
 import (
 	"path/filepath"
@@ -8,12 +8,12 @@ import (
 // The example configs load, and the tar1090 one reproduces tar1090's nginx.conf headers.
 func TestExamples(t *testing.T) {
 	for _, name := range []string{"spa.json", "tar1090.json"} {
-		if _, err := loadConfig(filepath.Join("examples", name), true); err != nil {
+		if _, err := LoadConfig(filepath.Join("..", "examples", name), true); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 
-	cfg, err := loadConfig(filepath.Join("examples", "tar1090.json"), true)
+	cfg, err := LoadConfig(filepath.Join("..", "examples", "tar1090.json"), true)
 	if err != nil {
 		t.Fatal(err)
 	}

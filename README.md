@@ -96,6 +96,26 @@ The image has no shell or curl, so the binary checks itself. `static-server -hea
 `HEAD /` to the configured address and exits non-zero on a connection error or a 5xx. The image's
 `HEALTHCHECK` uses it. In Kubernetes, use an `httpGet` probe instead.
 
+## Use it as a Go package
+
+The file serving is the package `staticserver`, which also uses only the standard library. Import it when a
+program needs handlers of its own next to the files; the command is a thin `main` around it.
+
+```go
+import "github.com/wshno/static-server/staticserver"
+
+cfg := staticserver.DefaultConfig()
+cfg.Root = "/public"
+files, err := staticserver.New(cfg) // an http.Handler; Close it when done
+```
+
+- `Config` has the fields of the configuration file. `New` checks it. `LoadConfig` reads a file and applies
+  `WEB_ROOT` and `WEB_ADDR`, as the command does; `New` itself reads no environment variables.
+- `Healthcheck` is what `-healthcheck` runs.
+- Listening, timeouts and shutdown are up to the program.
+
+Before v1.0.0 the Go API can change in a minor version.
+
 ## Development
 
 ```sh

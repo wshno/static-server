@@ -8,6 +8,7 @@ FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee453
 WORKDIR /src
 COPY go.mod ./
 COPY *.go ./
+COPY staticserver/ staticserver/
 
 # `docker build --target test .` runs the test suite on Linux, where the symlink test isn't skipped.
 FROM build AS test
